@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import { getNonce } from './util';
 
 interface EditorOptions {
     direction: string;
@@ -10,28 +9,30 @@ interface EditorOptions {
 
 export function getWebviewContent(
     webview: vscode.Webview,
-    mediaUri: vscode.Uri,
+    cdnUri: vscode.Uri,
+    distUri: vscode.Uri,
     initialContent: string,
     options: EditorOptions
 ): string {
-    const nonce = getNonce();
     const escapedContent = JSON.stringify(initialContent);
 
     const rtlClass = options.direction === 'rtl' ? 'vditor--rtl' : 
                      options.direction === 'auto' ? 'vditor--bidi-auto' : '';
 
     return `<!DOCTYPE html>
-<html lang="${options.lang === 'he_IL' ? 'he' : 'en'}" dir="${options.direction === 'ltr' ? 'ltr' : 'rtl'}">
+<html lang="${options.lang === 'he_IL' ? 'he' : 'en'}" dir="${options.direction === 'rtl' ? 'rtl' : 'ltr'}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; 
         style-src ${webview.cspSource} 'unsafe-inline'; 
-        script-src 'nonce-${nonce}' ${webview.cspSource}; 
+        script-src ${webview.cspSource} 'unsafe-inline'; 
         font-src ${webview.cspSource}; 
-        img-src ${webview.cspSource} data: https:;">
-    <link rel="stylesheet" href="${mediaUri}/index.css">
-    <style nonce="${nonce}">
+        img-src ${webview.cspSource} data: https:;
+        connect-src ${webview.cspSource};">
+    <link rel="stylesheet" href="${distUri}/index.css">
+    <link rel="stylesheet" id="vditorContentTheme" href="${distUri}/css/content-theme/${options.theme === 'dark' ? 'dark' : 'light'}.css">
+    <style>
         html, body {
             margin: 0;
             padding: 0;
@@ -42,16 +43,16 @@ export function getWebviewContent(
             height: 100vh;
             width: 100%;
         }
-        /* RTL Unicode ranges for first-strong detection */
         [dir="rtl"] { direction: rtl; text-align: right; }
         [dir="ltr"] { direction: ltr; text-align: left; }
     </style>
 </head>
 <body>
     <div id="vditor" class="${rtlClass}"></div>
-    <script nonce="${nonce}" src="${mediaUri}/index.js"></script>
-    <script nonce="${nonce}" src="${mediaUri}/js/i18n/${options.lang}.js"></script>
-    <script nonce="${nonce}">
+    <script id="vditorIconScript" src="${distUri}/js/icons/ant.js"></script>
+    <script id="vditorI18nScript${options.lang}" src="${distUri}/js/i18n/${options.lang}.js"></script>
+    <script src="${distUri}/index.js"></script>
+    <script>
         (function() {
             const vscode = acquireVsCodeApi();
             let vditor;
@@ -106,11 +107,22 @@ export function getWebviewContent(
                     value: content,
                     mode: '${options.mode}',
                     theme: '${options.theme}' === 'dark' ? 'dark' : 'classic',
+                    icon: 'ant',
                     lang: '${options.lang}',
-                    rtl: editorDirection === 'rtl' || editorDirection === 'auto',
+                    i18n: window.VditorI18n,
+                    rtl: editorDirection === 'rtl',
                     cache: { enable: false },
-                    cdn: '${mediaUri}',
+                    cdn: '${cdnUri}',
                     height: '100%',
+                    preview: {
+                        theme: {
+                            current: '${options.theme}' === 'dark' ? 'dark' : 'light',
+                            path: '${distUri}/css/content-theme'
+                        }
+                    },
+                    hljs: {
+                        style: '${options.theme}' === 'dark' ? 'native' : 'github'
+                    },
                     toolbar: [
                         'headings', 'bold', 'italic', 'strike', '|',
                         'list', 'ordered-list', 'check', '|',

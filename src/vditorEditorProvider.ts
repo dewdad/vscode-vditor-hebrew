@@ -35,13 +35,17 @@ export class VditorEditorProvider implements vscode.CustomTextEditorProvider {
         const theme = config.get<string>('theme', 'classic');
         const lang = config.get<string>('lang', 'he_IL');
 
-        const mediaUri = webviewPanel.webview.asWebviewUri(
+        const cdnUri = webviewPanel.webview.asWebviewUri(
+            vscode.Uri.joinPath(this.context.extensionUri, 'media')
+        );
+        const distUri = webviewPanel.webview.asWebviewUri(
             vscode.Uri.joinPath(this.context.extensionUri, 'media', 'dist')
         );
 
         webviewPanel.webview.html = getWebviewContent(
             webviewPanel.webview,
-            mediaUri,
+            cdnUri,
+            distUri,
             document.getText(),
             { direction, mode, theme, lang }
         );
